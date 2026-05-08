@@ -42,7 +42,7 @@ class SorterConfig:
     extensions: tuple[str, ...] = DEFAULT_EXTENSIONS
     date_format: str = DEFAULT_DATE_FORMAT
     no_exif_strategy: str = "skip"
-    recursive: bool = True
+    recursive: bool = False
 
     @property
     def effective_output_path(self) -> Path:

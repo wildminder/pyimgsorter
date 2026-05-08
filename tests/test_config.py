@@ -30,7 +30,7 @@ class TestSorterConfig:
         assert config.extensions == DEFAULT_EXTENSIONS
         assert config.date_format == DEFAULT_DATE_FORMAT
         assert config.no_exif_strategy == "skip"
-        assert config.recursive is True
+        assert config.recursive is False
 
     def test_config_with_explicit_output_path(self, tmp_path: Path) -> None:
         """Config with explicit output path."""

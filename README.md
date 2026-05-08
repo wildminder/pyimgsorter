@@ -59,10 +59,10 @@ pyimgsorter ./photos --date-format "%Y/%m"
 pyimgsorter ./photos --date-format "%Y-%m"
 ```
 
-### Scan only top-level (no subdirectories)
+### Scan subdirectories recursively
 
 ```bash
-pyimgsorter ./photos --non-recursive
+pyimgsorter ./photos --recursive
 ```
 
 ### Custom file extensions
@@ -81,7 +81,7 @@ pyimgsorter ./photos -v
 
 | Flag | Description | Default |
 |------|-------------|---------|
-| `INPUT` | Input directory (required) | — |
+| `INPUT` | Input directory (optional, defaults to cwd) | Current directory |
 | `-o`, `--output` | Output directory | Same as input |
 | `--dry-run` | Preview without moving files | `False` |
 | `-v`, `--verbose` | Debug-level output | `False` |
@@ -89,7 +89,7 @@ pyimgsorter ./photos -v
 | `--extensions` | Comma-separated file extensions | `.jpg,.jpeg,.png,.heic,.webp,.tiff` |
 | `--date-format` | strftime format for directory names | `%Y-%m-%d` |
 | `--no-exif` | Strategy for no-EXIF files: `skip`, `filename`, `now` | `skip` |
-| `--non-recursive` | Don't scan subdirectories | `False` |
+| `-r`, `--recursive` | Scan subdirectories recursively | `False` (top-level only) |
 | `--version` | Print version | — |
 
 ## Running Tests

@@ -24,17 +24,22 @@ def build_parser() -> argparse.ArgumentParser:
         prog="pyimgsorter",
         description="Sort images into date-based folders using EXIF metadata.",
         epilog="Examples:\n"
-        "  pyimgsorter ./photos\n"
+        "  pyimgsorter                  # Sort images in current directory\n"
+        "  pyimgsorter ./photos         # Sort images in ./photos\n"
         "  pyimgsorter ./photos -o ./sorted\n"
         "  pyimgsorter ./photos --dry-run\n"
-        "  pyimgsorter ./photos --no-exif filename --date-format %%Y/%%m\n",
+        "  pyimgsorter ./photos --recursive --no-exif filename\n"
+        "  pyimgsorter ./photos --date-format %%Y/%%m\n",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
 
     parser.add_argument(
         "input",
         type=Path,
-        help="Path to the directory containing images to sort.",
+        nargs="?",
+        default=None,
+        help="Path to the directory containing images to sort. "
+        "Defaults to the current working directory (with confirmation prompt).",
     )
     parser.add_argument(
         "-o",
@@ -87,10 +92,11 @@ def build_parser() -> argparse.ArgumentParser:
         "the filename. 'now' uses the current date.",
     )
     parser.add_argument(
-        "--non-recursive",
+        "-r",
+        "--recursive",
         action="store_true",
         default=False,
-        help="Scan only the top-level of the input directory (no subdirectories).",
+        help="Scan subdirectories recursively. Default is top-level only.",
     )
     parser.add_argument(
         "--version",
@@ -124,6 +130,25 @@ def parse_extensions(ext_string: str | None) -> tuple[str, ...] | None:
     return tuple(extensions) if extensions else None
 
 
+def confirm_input_directory(input_path: Path) -> bool:
+    """Ask the user to confirm when using the current working directory.
+
+    Args:
+        input_path: The resolved input directory path.
+
+    Returns:
+        True if the user confirms, False otherwise.
+    """
+    print(f"No input directory specified. Using current directory:\n  {input_path}")
+    try:
+        response = input("Continue? [y/N] ").strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return False
+
+    return response in ("y", "yes")
+
+
 def main(argv: list[str] | None = None) -> int:
     """Main entry point for the CLI.
 
@@ -136,13 +161,21 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
+    # Resolve input path: default to cwd if not provided
+    input_path = args.input
+    if input_path is None:
+        input_path = Path.cwd()
+        if not confirm_input_directory(input_path):
+            print("Aborted.", file=sys.stderr)
+            return 1
+
     # Parse extensions
     extensions = parse_extensions(args.extensions)
 
     # Build configuration
     try:
         config = SorterConfig(
-            input_path=args.input,
+            input_path=input_path,
             output_path=args.output,
             dry_run=args.dry_run,
             verbose=args.verbose,
@@ -150,7 +183,7 @@ def main(argv: list[str] | None = None) -> int:
             extensions=extensions if extensions is not None else SorterConfig.__dataclass_fields__["extensions"].default,
             date_format=args.date_format,
             no_exif_strategy=args.no_exif,
-            recursive=not args.non_recursive,
+            recursive=args.recursive,
         )
         validate_config(config)
     except ConfigurationError as exc:
@@ -163,6 +196,7 @@ def main(argv: list[str] | None = None) -> int:
     log.info("PyImgSorter v%s", __version__)
     log.info("Input:  %s", config.input_path)
     log.info("Output: %s", config.effective_output_path)
+    log.info("Scan:   %s", "recursive" if config.recursive else "top-level only")
     if config.dry_run:
         log.info("Mode:   DRY RUN (no files will be moved)")
 
