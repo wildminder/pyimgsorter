@@ -27,6 +27,7 @@ classifiers = [
 dependencies = [
     "exifread>=3.0",
     "Pillow>=10.0",
+    "pymediainfo>=6.0",
 ]
 
 [project.optional-dependencies]

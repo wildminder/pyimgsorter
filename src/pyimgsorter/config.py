@@ -11,7 +11,10 @@ class ConfigurationError(Exception):
     """Raised when the configuration is invalid."""
 
 
-DEFAULT_EXTENSIONS = (".jpg", ".jpeg", ".png", ".heic", ".webp", ".tiff")
+DEFAULT_EXTENSIONS = (
+    ".jpg", ".jpeg", ".png", ".heic", ".webp", ".tiff",
+    ".mp4", ".mov", ".avi", ".mkv", ".3gp",
+)
 
 NO_EXIF_STRATEGIES = ("skip", "filename", "now")
 

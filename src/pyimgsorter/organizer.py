@@ -11,6 +11,7 @@ from pathlib import Path
 
 from pyimgsorter.config import SorterConfig
 from pyimgsorter.exif_reader import read_exif_date
+from pyimgsorter.video_reader import is_video_file, read_video_date
 
 logger = logging.getLogger("pyimgsorter")
 
@@ -64,16 +65,30 @@ def parse_date_from_filename(filename: str) -> datetime | None:
 
 
 def resolve_date(filepath: Path, no_exif_strategy: str, date_format: str) -> str | None:
-    """Resolve the date string for a file based on EXIF data or fallback strategy.
+    """Resolve the date string for a file based on metadata or fallback strategy.
+
+    For image files: tries EXIF data first, then applies no_exif_strategy.
+    For video files: tries encoded_date from container, then falls back to
+    file modification date. The no_exif_strategy is not applied to videos
+    since they always have a fallback (file mtime).
 
     Args:
-        filepath: Path to the image file.
+        filepath: Path to the media file.
         no_exif_strategy: Strategy when no EXIF date is found: ``skip``, ``filename``, or ``now``.
         date_format: strftime format for the output date string.
 
     Returns:
         Formatted date string, or None if the file should be skipped.
     """
+    # Video files: use video reader (encoded_date → file mtime)
+    if is_video_file(filepath):
+        video_date = read_video_date(filepath)
+        if video_date is not None:
+            return video_date.strftime(date_format)
+        logger.debug("Skipping %s — no video date and no file mtime", filepath.name)
+        return None
+
+    # Image files: use EXIF reader
     exif_date = read_exif_date(filepath)
     if exif_date is not None:
         return exif_date.strftime(date_format)

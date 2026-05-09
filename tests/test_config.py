@@ -52,13 +52,20 @@ class TestSorterConfig:
         assert config.effective_output_path == output
 
     def test_default_extensions_include_common_formats(self) -> None:
-        """Default extensions should include jpg, jpeg, png, heic, webp, tiff."""
+        """Default extensions should include common image and video formats."""
+        # Image formats
         assert ".jpg" in DEFAULT_EXTENSIONS
         assert ".jpeg" in DEFAULT_EXTENSIONS
         assert ".png" in DEFAULT_EXTENSIONS
         assert ".heic" in DEFAULT_EXTENSIONS
         assert ".webp" in DEFAULT_EXTENSIONS
         assert ".tiff" in DEFAULT_EXTENSIONS
+        # Video formats
+        assert ".mp4" in DEFAULT_EXTENSIONS
+        assert ".mov" in DEFAULT_EXTENSIONS
+        assert ".avi" in DEFAULT_EXTENSIONS
+        assert ".mkv" in DEFAULT_EXTENSIONS
+        assert ".3gp" in DEFAULT_EXTENSIONS
 
     def test_custom_extensions_override_defaults(self, tmp_path: Path) -> None:
         """Custom extensions should replace the defaults."""

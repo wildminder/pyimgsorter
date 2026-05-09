@@ -1,6 +1,6 @@
 # PyImgSorter
 
-Sort images into date-based folders using EXIF metadata.
+Sort images and videos into date-based folders using EXIF/metadata dates.
 
 ## Installation
 
@@ -86,7 +86,7 @@ pyimgsorter ./photos -v
 | `--dry-run` | Preview without moving files | `False` |
 | `-v`, `--verbose` | Debug-level output | `False` |
 | `-q`, `--quiet` | Suppress info output | `False` |
-| `--extensions` | Comma-separated file extensions | `.jpg,.jpeg,.png,.heic,.webp,.tiff` |
+| `--extensions` | Comma-separated file extensions | `.jpg,.jpeg,.png,.heic,.webp,.tiff,.mp4,.mov,.avi,.mkv,.3gp` |
 | `--date-format` | strftime format for directory names | `%Y-%m-%d` |
 | `--no-exif` | Strategy for no-EXIF files: `skip`, `filename`, `now` | `skip` |
 | `-r`, `--recursive` | Scan subdirectories recursively | `False` (top-level only) |
