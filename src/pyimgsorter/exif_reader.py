@@ -8,6 +8,8 @@ from pathlib import Path
 
 import exifread
 
+from pyimgsorter.progress import set_current_file
+
 logger = logging.getLogger("pyimgsorter")
 
 EXIF_DATE_FORMAT = "%Y:%m:%d %H:%M:%S"
@@ -45,11 +47,14 @@ def read_exif_date(filepath: Path) -> datetime | None:
         A datetime object if an EXIF date is found, None otherwise.
     """
     try:
+        set_current_file(filepath.name)
         with open(filepath, "rb") as f:
             tags = exifread.process_file(f, details=False, stop_tag="DateTimeOriginal")
     except (OSError, IOError) as exc:
         logger.warning("Cannot open file for EXIF reading: %s — %s", filepath, exc)
         return None
+    finally:
+        set_current_file("")
 
     # Try DateTimeOriginal first (most accurate — capture date)
     # Then EXIF DateTime, then Image DateTime (0th IFD)

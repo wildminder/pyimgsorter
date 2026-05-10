@@ -11,6 +11,7 @@ from pyimgsorter import __version__
 from pyimgsorter.config import ConfigurationError, SorterConfig, validate_config
 from pyimgsorter.logger import setup_logger
 from pyimgsorter.organizer import organize_files
+from pyimgsorter.progress import ProgressBar, set_active_progress
 from pyimgsorter.scanner import scan_images
 
 
@@ -193,7 +194,7 @@ def main(argv: list[str] | None = None) -> int:
     # Setup logger
     log = setup_logger(verbose=config.verbose, quiet=config.quiet)
 
-    log.info("PyImgSorter v%s", __version__)
+    #log.info("PyImgSorter v%s", __version__)
     log.info("Input:  %s", config.input_path)
     log.info("Output: %s", config.effective_output_path)
     log.info("Scan:   %s", "recursive" if config.recursive else "top-level only")
@@ -214,8 +215,21 @@ def main(argv: list[str] | None = None) -> int:
 
     log.info("Found %d image file(s)", len(files))
 
+    # Create progress bar (disabled in quiet mode)
+    progress = None
+    if not config.quiet:
+        progress = ProgressBar(
+            total=len(files),
+            color=sys.stderr.isatty(),
+            stream=sys.stderr,
+        )
+        set_active_progress(progress)
+
     # Organize files
-    result = organize_files(files, config)
+    result = organize_files(files, config, progress=progress)
+
+    # Unregister progress bar so subsequent log messages are clean
+    set_active_progress(None)
 
     time_end = time.time()
     elapsed = time_end - time_start

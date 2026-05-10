@@ -6,6 +6,7 @@ import logging
 import sys
 
 from pyimgsorter.logger import LOG_FORMAT, setup_logger
+from pyimgsorter.progress import ProgressAwareHandler
 
 
 class TestSetupLogger:
@@ -53,3 +54,43 @@ class TestSetupLogger:
         handler_count = len(logger1.handlers)
         logger2 = setup_logger()
         assert len(logger2.handlers) == handler_count
+
+
+class TestExifreadLoggerRedirect:
+    """Tests for exifread logger redirection through ProgressAwareHandler."""
+
+    def test_exifread_logger_uses_progress_aware_handler(self) -> None:
+        """exifread logger should use ProgressAwareHandler after setup."""
+        setup_logger()
+        exif_logger = logging.getLogger("exifread")
+        assert len(exif_logger.handlers) >= 1
+        assert isinstance(exif_logger.handlers[0], ProgressAwareHandler)
+
+    def test_exifread_logger_writes_to_stderr(self) -> None:
+        """exifread logger handler should write to stderr."""
+        setup_logger()
+        exif_logger = logging.getLogger("exifread")
+        handler = exif_logger.handlers[0]
+        assert isinstance(handler, logging.StreamHandler)
+        assert handler.stream is sys.stderr
+
+    def test_exifread_logger_does_not_propagate(self) -> None:
+        """exifread logger should not propagate to root logger (avoid duplicates)."""
+        setup_logger()
+        exif_logger = logging.getLogger("exifread")
+        assert exif_logger.propagate is False
+
+    def test_exifread_logger_format_contains_exif_prefix(self) -> None:
+        """exifread log messages should be prefixed with [EXIF]."""
+        setup_logger()
+        exif_logger = logging.getLogger("exifread")
+        handler = exif_logger.handlers[0]
+        fmt = handler.formatter._fmt if handler.formatter else ""
+        assert "[EXIF]" in fmt
+
+    def test_exifread_logger_level_matches_app(self) -> None:
+        """exifread logger level should match the app logger level."""
+        setup_logger()
+        app_logger = logging.getLogger("pyimgsorter")
+        exif_logger = logging.getLogger("exifread")
+        assert exif_logger.level == app_logger.level

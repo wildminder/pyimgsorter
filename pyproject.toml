@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pyimgsorter"
-version = "2.0.0"
+version = "2.1.4"
 description = "Sort images into date-based folders using EXIF metadata"
 readme = "README.md"
 license = "MIT"

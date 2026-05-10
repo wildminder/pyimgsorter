@@ -276,3 +276,125 @@ class TestOrganizeFiles:
         assert len(result.moved) == 2
         dates = {r[1].parent.name for r in result.moved}
         assert dates == {"2024-03-15", "2024-06-20"}
+
+
+class TestSkipAlreadyInCorrectDirectory:
+    """Tests for skipping files already in the correct date directory."""
+
+    def test_file_in_correct_date_dir_is_skipped(self, tmp_path: Path) -> None:
+        """Should skip a file already in the correct date directory."""
+        input_dir = tmp_path / "input"
+        date_dir = input_dir / "2024-03-15"
+        date_dir.mkdir(parents=True)
+        _create_jpeg_with_exif(date_dir / "photo.jpg", "2024:03:15 14:30:00")
+
+        config = SorterConfig(input_path=input_dir)
+        files = [date_dir / "photo.jpg"]
+        result = organize_files(files, config)
+
+        assert len(result.moved) == 0
+        assert len(result.skipped) == 1
+        assert result.skipped[0][1] == "Already in correct directory"
+        # File should still exist at original location
+        assert (date_dir / "photo.jpg").exists()
+
+    def test_file_in_wrong_date_dir_is_moved(self, tmp_path: Path) -> None:
+        """Should move a file that is in the wrong date directory."""
+        input_dir = tmp_path / "input"
+        wrong_dir = input_dir / "2024-01-01"
+        wrong_dir.mkdir(parents=True)
+        _create_jpeg_with_exif(wrong_dir / "photo.jpg", "2024:03:15 14:30:00")
+
+        config = SorterConfig(input_path=input_dir)
+        files = [wrong_dir / "photo.jpg"]
+        result = organize_files(files, config)
+
+        assert len(result.moved) == 1
+        assert result.moved[0][1].parent.name == "2024-03-15"
+
+    def test_file_in_correct_dir_no_suffix_added(self, tmp_path: Path) -> None:
+        """Should NOT add _1 suffix when file is already in correct directory."""
+        input_dir = tmp_path / "input"
+        date_dir = input_dir / "2024-03-15"
+        date_dir.mkdir(parents=True)
+        _create_jpeg_with_exif(date_dir / "photo.jpg", "2024:03:15 14:30:00")
+
+        config = SorterConfig(input_path=input_dir)
+        files = [date_dir / "photo.jpg"]
+        result = organize_files(files, config)
+
+        # No _1 suffix should appear anywhere
+        all_dest_names = [str(r[1]) for r in result.moved]
+        assert not any("_1" in name for name in all_dest_names)
+
+    def test_mixed_correct_and_incorrect_dirs(self, tmp_path: Path) -> None:
+        """Should skip files in correct dir and move files in wrong dir."""
+        input_dir = tmp_path / "input"
+        correct_dir = input_dir / "2024-03-15"
+        correct_dir.mkdir(parents=True)
+        wrong_dir = input_dir / "2024-01-01"
+        wrong_dir.mkdir(parents=True)
+
+        _create_jpeg_with_exif(correct_dir / "correct_photo.jpg", "2024:03:15 14:30:00")
+        _create_jpeg_with_exif(wrong_dir / "wrong_photo.jpg", "2024:03:15 14:30:00")
+
+        config = SorterConfig(input_path=input_dir)
+        files = [correct_dir / "correct_photo.jpg", wrong_dir / "wrong_photo.jpg"]
+        result = organize_files(files, config)
+
+        assert len(result.moved) == 1
+        assert len(result.skipped) == 1
+        assert result.skipped[0][1] == "Already in correct directory"
+        assert result.moved[0][1].parent.name == "2024-03-15"
+
+    def test_file_in_correct_dir_with_explicit_output_path(self, tmp_path: Path) -> None:
+        """Should move file even if in a date dir under input, when output_path differs."""
+        input_dir = tmp_path / "input"
+        output_dir = tmp_path / "output"
+        output_dir.mkdir()
+        date_dir = input_dir / "2024-03-15"
+        date_dir.mkdir(parents=True)
+        _create_jpeg_with_exif(date_dir / "photo.jpg", "2024:03:15 14:30:00")
+
+        config = SorterConfig(input_path=input_dir, output_path=output_dir)
+        files = [date_dir / "photo.jpg"]
+        result = organize_files(files, config)
+
+        # File should be moved to output_dir/2024-03-15, not skipped
+        assert len(result.moved) == 1
+        assert result.moved[0][1].parent.parent == output_dir
+
+    def test_dry_run_skips_file_in_correct_dir(self, tmp_path: Path) -> None:
+        """In dry-run mode, should still skip files already in correct directory."""
+        input_dir = tmp_path / "input"
+        date_dir = input_dir / "2024-03-15"
+        date_dir.mkdir(parents=True)
+        _create_jpeg_with_exif(date_dir / "photo.jpg", "2024:03:15 14:30:00")
+
+        config = SorterConfig(input_path=input_dir, dry_run=True)
+        files = [date_dir / "photo.jpg"]
+        result = organize_files(files, config)
+
+        assert len(result.moved) == 0
+        assert len(result.skipped) == 1
+        assert result.skipped[0][1] == "Already in correct directory"
+
+    def test_rerun_after_sort_skips_already_sorted(self, tmp_path: Path) -> None:
+        """Simulating a re-run: files already sorted should be skipped."""
+        input_dir = tmp_path / "input"
+        input_dir.mkdir()
+        _create_jpeg_with_exif(input_dir / "photo.jpg", "2024:03:15 14:30:00")
+
+        config = SorterConfig(input_path=input_dir)
+        files = [input_dir / "photo.jpg"]
+
+        # First run: moves photo.jpg into 2024-03-15/
+        result1 = organize_files(files, config)
+        assert len(result1.moved) == 1
+
+        # Second run: the file is now in 2024-03-15/ and should be skipped
+        sorted_file = input_dir / "2024-03-15" / "photo.jpg"
+        result2 = organize_files([sorted_file], config)
+        assert len(result2.moved) == 0
+        assert len(result2.skipped) == 1
+        assert result2.skipped[0][1] == "Already in correct directory"

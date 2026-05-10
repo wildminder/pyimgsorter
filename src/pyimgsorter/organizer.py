@@ -8,10 +8,14 @@ import shutil
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from pyimgsorter.config import SorterConfig
 from pyimgsorter.exif_reader import read_exif_date
 from pyimgsorter.video_reader import is_video_file, read_video_date
+
+if TYPE_CHECKING:
+    from pyimgsorter.progress import ProgressBar
 
 logger = logging.getLogger("pyimgsorter")
 
@@ -136,7 +140,11 @@ def resolve_collision(dest_path: Path) -> Path:
         counter += 1
 
 
-def organize_files(files: list[Path], config: SorterConfig) -> OrganizeResult:
+def organize_files(
+    files: list[Path],
+    config: SorterConfig,
+    progress: ProgressBar | None = None,
+) -> OrganizeResult:
     """Organize image files into date-based directories.
 
     For each file:
@@ -148,6 +156,7 @@ def organize_files(files: list[Path], config: SorterConfig) -> OrganizeResult:
     Args:
         files: List of image file paths to organize.
         config: Sorter configuration.
+        progress: Optional progress bar to update during processing.
 
     Returns:
         An OrganizeResult summarizing moved, skipped, and errored files.
@@ -161,10 +170,20 @@ def organize_files(files: list[Path], config: SorterConfig) -> OrganizeResult:
 
             if date_str is None:
                 result.skipped.append((filepath, "No date found"))
+                if progress:
+                    progress.update("skipped", filepath.name)
                 continue
 
             dest_dir = output_path / date_str
             dest_path = dest_dir / filepath.name
+
+            # Skip files already in the correct date directory
+            if filepath.resolve().parent == dest_dir.resolve() and filepath.name == dest_path.name:
+                logger.debug("Skipping %s — already in correct directory", filepath.name)
+                result.skipped.append((filepath, "Already in correct directory"))
+                if progress:
+                    progress.update("skipped", filepath.name)
+                continue
 
             # Handle collisions
             dest_path = resolve_collision(dest_path)
@@ -172,14 +191,23 @@ def organize_files(files: list[Path], config: SorterConfig) -> OrganizeResult:
             if config.dry_run:
                 logger.info("[DRY RUN] Would move %s -> %s", filepath, dest_path)
                 result.moved.append((filepath, dest_path))
+                if progress:
+                    progress.update("dry_run", filepath.name)
             else:
                 dest_dir.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(filepath), str(dest_path))
                 logger.info("Moved %s -> %s", filepath, dest_path)
                 result.moved.append((filepath, dest_path))
+                if progress:
+                    progress.update("moved", filepath.name)
 
         except Exception as exc:
             logger.error("Error processing %s: %s", filepath, exc)
             result.errors.append((filepath, str(exc)))
+            if progress:
+                progress.update("error", filepath.name)
+
+    if progress:
+        progress.finish()
 
     return result
