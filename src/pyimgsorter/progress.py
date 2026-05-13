@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import sys
 import time
 from dataclasses import dataclass, field
@@ -36,6 +37,106 @@ _ESC_YELLOW = "\033[33m"
 _ESC_RED = "\033[31m"
 _ESC_CYAN = "\033[36m"
 _ESC_WHITE = "\033[37m"
+
+
+# ── Windows ANSI support ────────────────────────────────────────────────────
+
+_WINDOWS_ANSI_ENABLED: bool = False
+
+
+def _enable_windows_ansi() -> bool:
+    """Enable ANSI escape code processing on Windows consoles.
+
+    On Windows 10+, the legacy ``cmd.exe`` console does not process ANSI
+    escape codes by default.  This function calls the Win32 API to set the
+    ``ENABLE_VIRTUAL_TERMINAL_PROCESSING`` flag on the stderr console handle.
+    If the flag is already set (e.g. Windows Terminal), this is a no-op.
+
+    Returns:
+        True if ANSI was successfully enabled or was already available,
+        False if the platform is Windows but the API call failed.
+    """
+    global _WINDOWS_ANSI_ENABLED  # noqa: PLW0603
+
+    if sys.platform != "win32":
+        _WINDOWS_ANSI_ENABLED = True
+        return True
+
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.windll.kernel32  # type: ignore[union-attr]
+
+        # Get handle to stderr (STD_ERROR_HANDLE = -12)
+        STD_ERROR_HANDLE = -12
+        handle = kernel32.GetStdHandle(STD_ERROR_HANDLE)
+        if handle == -1:  # INVALID_HANDLE_VALUE
+            _WINDOWS_ANSI_ENABLED = False
+            return False
+
+        # Get current console mode
+        mode = wintypes.DWORD()
+        if not kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
+            _WINDOWS_ANSI_ENABLED = False
+            return False
+
+        # ENABLE_VIRTUAL_TERMINAL_PROCESSING = 0x0004
+        ENABLE_VIRTUAL_TERMINAL_PROCESSING = 0x0004
+        if mode.value & ENABLE_VIRTUAL_TERMINAL_PROCESSING:
+            # Already enabled (e.g. Windows Terminal)
+            _WINDOWS_ANSI_ENABLED = True
+            return True
+
+        # Try to enable it
+        new_mode = wintypes.DWORD(mode.value | ENABLE_VIRTUAL_TERMINAL_PROCESSING)
+        if not kernel32.SetConsoleMode(handle, new_mode):
+            _WINDOWS_ANSI_ENABLED = False
+            return False
+
+        _WINDOWS_ANSI_ENABLED = True
+        return True
+
+    except (OSError, AttributeError):
+        # ctypes unavailable or not a real Windows console
+        _WINDOWS_ANSI_ENABLED = False
+        return False
+
+
+def supports_ansi(stream: sys.TextIO | None = None) -> bool:
+    """Check whether the given stream supports ANSI escape codes.
+
+    Combines three checks:
+    1. The stream must be a TTY (``isatty()`` returns True).
+    2. On Windows, ``ENABLE_VIRTUAL_TERMINAL_PROCESSING`` must be
+       available (attempting to enable it if not already set).
+    3. The ``NO_COLOR`` environment variable is respected (see
+       https://no-color.org/).
+
+    Args:
+        stream: The output stream to check. Defaults to ``sys.stderr``.
+
+    Returns:
+        True if ANSI escape codes can be used on this stream.
+    """
+    if stream is None:
+        stream = sys.stderr
+
+    # Respect NO_COLOR environment variable (https://no-color.org/)
+    if os.environ.get("NO_COLOR", "") != "":
+        return False
+
+    # Must be connected to a terminal
+    if not stream.isatty():
+        return False
+
+    # On Windows, ensure ANSI processing is enabled
+    if sys.platform == "win32" and not _WINDOWS_ANSI_ENABLED:
+        _enable_windows_ansi()
+        if not _WINDOWS_ANSI_ENABLED:
+            return False
+
+    return True
 
 
 @dataclass
@@ -153,9 +254,12 @@ class ProgressBar:
 
         line = "".join(parts)
 
-        # Move cursor back and clear
+        # Clear previous render and write new line
         if self._last_draw_len > 0:
-            self.stream.write("\r" + _ESC_CLEAR_LINE)
+            if self.color:
+                self.stream.write("\r" + _ESC_CLEAR_LINE)
+            else:
+                self.stream.write("\r" + " " * self._last_draw_len + "\r")
         self.stream.write(line)
         self.stream.flush()
         self._last_draw_len = len(line)
@@ -298,9 +402,12 @@ class ProgressAwareHandler(logging.StreamHandler):
         """
         if _active_progress is not None and _active_progress._last_draw_len > 0:
             try:
-                self.stream.write("\r" + _ESC_CLEAR_LINE)
+                if _active_progress.color:
+                    self.stream.write("\r" + _ESC_CLEAR_LINE)
+                else:
+                    self.stream.write("\r" + " " * _active_progress._last_draw_len + "\r")
                 self.stream.flush()
                 _active_progress._last_draw_len = 0
             except (OSError, ValueError):
-                pass  # Terminal I/O error during progress bar clear — safe to ignore
+                pass # Terminal I/O error during progress bar clear — safe to ignore
         super().emit(record)

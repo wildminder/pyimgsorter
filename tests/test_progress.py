@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import io
 import logging
+import os
 import re
+import sys
 from pathlib import Path
+from unittest.mock import patch
 
 from pyimgsorter.progress import (
     CurrentFileFilter,
@@ -19,6 +22,7 @@ from pyimgsorter.progress import (
     _ESC_RESET,
     set_active_progress,
     set_current_file,
+    supports_ansi,
 )
 
 
@@ -432,8 +436,12 @@ class TestProgressAwareHandler:
         logger.info("Test message")
 
         output = stream.getvalue()
-        # Should contain the clear-line escape code
-        assert _ESC_CLEAR_LINE in output
+        # Should contain a line clear (ANSI or spaces depending on color mode)
+        if bar.color:
+            assert _ESC_CLEAR_LINE in output
+        else:
+            # Non-ANSI clear: \r + spaces + \r
+            assert "\r" in output
         # Should contain the actual log message
         assert "Test message" in output
 
@@ -597,3 +605,49 @@ class TestCurrentFileFilter:
         output = stream.getvalue()
         assert "[corrupted.jpg]" in output
         assert "Possibly corrupted field" in output
+    
+    
+class TestSupportsAnsi:
+    """Tests for the supports_ansi() terminal capability check."""
+
+    def test_returns_false_for_non_tty(self) -> None:
+        """Should return False when the stream is not a TTY."""
+        # StringIO is never a TTY
+        stream = io.StringIO()
+        assert supports_ansi(stream) is False
+
+    def test_returns_false_when_no_color_set(self) -> None:
+        """Should return False when NO_COLOR environment variable is set."""
+        with patch.dict(os.environ, {"NO_COLOR": "1"}):
+            # Even with a mock TTY, NO_COLOR should disable ANSI
+            mock_stream = io.StringIO()
+            mock_stream.isatty = lambda: True  # type: ignore[attr-defined]
+            assert supports_ansi(mock_stream) is False
+
+    def test_returns_false_when_isatty_false(self) -> None:
+        """Should return False when isatty() returns False."""
+        mock_stream = io.StringIO()
+        mock_stream.isatty = lambda: False  # type: ignore[attr-defined]
+        assert supports_ansi(mock_stream) is False
+
+    def test_non_windows_tty_with_no_color_unset(self) -> None:
+        """On non-Windows, a TTY without NO_COLOR should return True."""
+        mock_stream = io.StringIO()
+        mock_stream.isatty = lambda: True  # type: ignore[attr-defined]
+        with patch.dict(os.environ, {}, clear=False):
+            # Remove NO_COLOR if present
+            os.environ.pop("NO_COLOR", None)
+            with patch("pyimgsorter.progress.sys") as mock_sys:
+                mock_sys.platform = "linux"
+                mock_sys.stderr = mock_stream
+                # Need to reimport or call directly
+                from pyimgsorter.progress import _enable_windows_ansi
+                # Simulate non-Windows by resetting the global
+                import pyimgsorter.progress as prog_mod
+                prog_mod._WINDOWS_ANSI_ENABLED = True
+                assert supports_ansi(mock_stream) is True
+
+    def test_defaults_to_stderr(self) -> None:
+        """Should use sys.stderr when no stream is provided."""
+        # In test environment, stderr is not a TTY
+        assert supports_ansi() is False

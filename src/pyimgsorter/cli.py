@@ -11,7 +11,7 @@ from pyimgsorter import __version__
 from pyimgsorter.config import DEFAULT_EXTENSIONS, ConfigurationError, SorterConfig, validate_config
 from pyimgsorter.logger import setup_logger
 from pyimgsorter.organizer import organize_files
-from pyimgsorter.progress import ProgressBar, set_active_progress
+from pyimgsorter.progress import ProgressBar, set_active_progress, supports_ansi
 from pyimgsorter.scanner import scan_images
 
 
@@ -219,7 +219,7 @@ def main(argv: list[str] | None = None) -> int:
     if not config.quiet:
         progress = ProgressBar(
             total=len(files),
-            color=sys.stderr.isatty(),
+            color=supports_ansi(sys.stderr),
             stream=sys.stderr,
         )
         set_active_progress(progress)
