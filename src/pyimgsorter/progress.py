@@ -6,8 +6,12 @@ import logging
 import sys
 import time
 from dataclasses import dataclass, field
+from typing import Literal
 
 # ── Visual elements ──────────────────────────────────────────────────────────
+
+# Type for progress bar action parameter
+ProgressAction = Literal["moved", "skipped", "error", "dry_run"]
 
 # Block characters for smooth progress fill (empty → full)
 _BAR_SEGMENTS = (" ", "▏", "▎", "▍", "▌", "▋", "▊", "▉", "█")
@@ -54,7 +58,7 @@ class ProgressBar:
     width: int = 20
     show_spinner: bool = True
     color: bool = True
-    stream: sys.TextIO = sys.stderr  # type: ignore[assignment]
+    stream: sys.TextIO = sys.stderr  # type: ignore[assignment] — sys.stderr is IO[str] which satisfies TextIO at runtime
 
     _current: int = field(default=0, init=False)
     _moved: int = field(default=0, init=False)
@@ -71,7 +75,7 @@ class ProgressBar:
 
     # ── Public API ────────────────────────────────────────────────────────
 
-    def update(self, action: str, filename: str = "") -> None:
+    def update(self, action: ProgressAction, filename: str = "") -> None:
         """Advance the progress bar by one step.
 
         Args:
@@ -188,9 +192,6 @@ class ProgressBar:
 
         # Color the bar
         if self.color:
-            filled_str = self._c(_ESC_CYAN, bar[: int(pct * self.width) + (1 if pct > 0 else 0)])
-            empty_str = self._c(_ESC_DIM, bar[len(filled_str.rstrip(_ESC_RESET)):])
-            # Simpler approach: color the whole bar
             if pct >= 1.0:
                 colored = self._c(_ESC_GREEN, bar)
             else:
@@ -300,6 +301,6 @@ class ProgressAwareHandler(logging.StreamHandler):
                 self.stream.write("\r" + _ESC_CLEAR_LINE)
                 self.stream.flush()
                 _active_progress._last_draw_len = 0
-            except Exception:
-                pass
+            except (OSError, ValueError):
+                pass  # Terminal I/O error during progress bar clear — safe to ignore
         super().emit(record)

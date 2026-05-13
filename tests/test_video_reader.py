@@ -3,12 +3,9 @@
 from __future__ import annotations
 
 import os
-import time
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import MagicMock, patch
-
-import pytest
 
 from pyimgsorter.video_reader import (
     _get_file_modified_date,
@@ -189,7 +186,7 @@ class TestReadVideoDate:
         filepath.write_bytes(b"fake video")
 
         with patch("pymediainfo.MediaInfo") as mock_mi:
-            mock_mi.parse.side_effect = Exception("MediaInfo error")
+            mock_mi.parse.side_effect = RuntimeError("MediaInfo error")
             result = read_video_date(filepath)
 
         # Should fall back to file mtime

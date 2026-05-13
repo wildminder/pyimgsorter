@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+from pyimgsorter.config import DEFAULT_EXTENSIONS
+
 logger = logging.getLogger("pyimgsorter")
 
 
@@ -25,7 +27,7 @@ def is_image_file(filepath: Path, extensions: tuple[str, ...]) -> bool:
 
 def scan_images(
     directory: Path,
-    extensions: tuple[str, ...] = (".jpg", ".jpeg", ".png", ".heic", ".webp", ".tiff"),
+    extensions: tuple[str, ...] = DEFAULT_EXTENSIONS,
     recursive: bool = True,
 ) -> list[Path]:
     """Scan a directory for image files.

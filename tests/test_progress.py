@@ -11,7 +11,6 @@ from pyimgsorter.progress import (
     CurrentFileFilter,
     ProgressBar,
     ProgressAwareHandler,
-    _BAR_SEGMENTS,
     _ICON_ERROR,
     _ICON_MOVED,
     _ICON_SKIP,

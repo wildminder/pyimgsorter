@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from pyimgsorter import __version__
-from pyimgsorter.config import ConfigurationError, SorterConfig, validate_config
+from pyimgsorter.config import DEFAULT_EXTENSIONS, ConfigurationError, SorterConfig, validate_config
 from pyimgsorter.logger import setup_logger
 from pyimgsorter.organizer import organize_files
 from pyimgsorter.progress import ProgressBar, set_active_progress
@@ -181,7 +181,7 @@ def main(argv: list[str] | None = None) -> int:
             dry_run=args.dry_run,
             verbose=args.verbose,
             quiet=args.quiet,
-            extensions=extensions if extensions is not None else SorterConfig.__dataclass_fields__["extensions"].default,
+            extensions=extensions if extensions is not None else DEFAULT_EXTENSIONS,
             date_format=args.date_format,
             no_exif_strategy=args.no_exif,
             recursive=args.recursive,
@@ -194,8 +194,7 @@ def main(argv: list[str] | None = None) -> int:
     # Setup logger
     log = setup_logger(verbose=config.verbose, quiet=config.quiet)
 
-    #log.info("PyImgSorter v%s", __version__)
-    log.info("Input:  %s", config.input_path)
+    log.info("Input: %s", config.input_path)
     log.info("Output: %s", config.effective_output_path)
     log.info("Scan:   %s", "recursive" if config.recursive else "top-level only")
     if config.dry_run:

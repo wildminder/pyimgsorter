@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 
 
 class ConfigurationError(Exception):
@@ -44,7 +45,7 @@ class SorterConfig:
     quiet: bool = False
     extensions: tuple[str, ...] = DEFAULT_EXTENSIONS
     date_format: str = DEFAULT_DATE_FORMAT
-    no_exif_strategy: str = "skip"
+    no_exif_strategy: Literal["skip", "filename", "now"] = "skip"
     recursive: bool = False
 
     @property

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 logger = logging.getLogger("pyimgsorter")
@@ -88,7 +88,10 @@ def read_video_date(filepath: Path) -> datetime | None:
         from pymediainfo import MediaInfo
 
         media_info = MediaInfo.parse(str(filepath))
-    except Exception as exc:
+    except ImportError:
+        logger.warning("pymediainfo not installed — falling back to file mtime for %s", filepath.name)
+        return _get_file_modified_date(filepath)
+    except (OSError, ValueError, RuntimeError) as exc:
         logger.debug("Cannot parse video metadata for %s: %s", filepath.name, exc)
         return _get_file_modified_date(filepath)
 

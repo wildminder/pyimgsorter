@@ -8,7 +8,9 @@ import shutil
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
+
+from pyimgsorter.progress import ProgressAction
 
 from pyimgsorter.config import SorterConfig
 from pyimgsorter.exif_reader import read_exif_date
@@ -68,7 +70,7 @@ def parse_date_from_filename(filename: str) -> datetime | None:
     return None
 
 
-def resolve_date(filepath: Path, no_exif_strategy: str, date_format: str) -> str | None:
+def resolve_date(filepath: Path, no_exif_strategy: Literal["skip", "filename", "now"], date_format: str) -> str | None:
     """Resolve the date string for a file based on metadata or fallback strategy.
 
     For image files: tries EXIF data first, then applies no_exif_strategy.
@@ -165,47 +167,42 @@ def organize_files(
     output_path = config.effective_output_path
 
     for filepath in files:
+        action: ProgressAction = "skipped"
         try:
             date_str = resolve_date(filepath, config.no_exif_strategy, config.date_format)
 
             if date_str is None:
                 result.skipped.append((filepath, "No date found"))
-                if progress:
-                    progress.update("skipped", filepath.name)
-                continue
-
-            dest_dir = output_path / date_str
-            dest_path = dest_dir / filepath.name
-
-            # Skip files already in the correct date directory
-            if filepath.resolve().parent == dest_dir.resolve() and filepath.name == dest_path.name:
-                logger.debug("Skipping %s — already in correct directory", filepath.name)
-                result.skipped.append((filepath, "Already in correct directory"))
-                if progress:
-                    progress.update("skipped", filepath.name)
-                continue
-
-            # Handle collisions
-            dest_path = resolve_collision(dest_path)
-
-            if config.dry_run:
-                logger.info("[DRY RUN] Would move %s -> %s", filepath, dest_path)
-                result.moved.append((filepath, dest_path))
-                if progress:
-                    progress.update("dry_run", filepath.name)
             else:
-                dest_dir.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(filepath), str(dest_path))
-                logger.info("Moved %s -> %s", filepath, dest_path)
-                result.moved.append((filepath, dest_path))
-                if progress:
-                    progress.update("moved", filepath.name)
+                dest_dir = output_path / date_str
+                dest_path = dest_dir / filepath.name
 
-        except Exception as exc:
+                # Skip files already in the correct date directory
+                if filepath.resolve().parent == dest_dir.resolve() and filepath.name == dest_path.name:
+                    logger.debug("Skipping %s — already in correct directory", filepath.name)
+                    result.skipped.append((filepath, "Already in correct directory"))
+                else:
+                    # Handle collisions
+                    dest_path = resolve_collision(dest_path)
+
+                    if config.dry_run:
+                        logger.info("[DRY RUN] Would move %s -> %s", filepath, dest_path)
+                        action = "dry_run"
+                    else:
+                        dest_dir.mkdir(parents=True, exist_ok=True)
+                        shutil.move(str(filepath), str(dest_path))
+                        logger.info("Moved %s -> %s", filepath, dest_path)
+                        action = "moved"
+
+                    result.moved.append((filepath, dest_path))
+
+        except (OSError, ValueError, shutil.Error) as exc:
             logger.error("Error processing %s: %s", filepath, exc)
             result.errors.append((filepath, str(exc)))
-            if progress:
-                progress.update("error", filepath.name)
+            action = "error"
+
+        if progress:
+            progress.update(action, filepath.name)
 
     if progress:
         progress.finish()

@@ -29,3 +29,6 @@ htmlcov/
 # OS
 Thumbs.db
 .DS_Store
+
+# Desloppify
+.desloppify/

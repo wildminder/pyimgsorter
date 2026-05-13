@@ -9,7 +9,6 @@ from PIL import Image
 
 from pyimgsorter.config import SorterConfig
 from pyimgsorter.organizer import (
-    OrganizeResult,
     organize_files,
     parse_date_from_filename,
     resolve_collision,
@@ -194,7 +193,7 @@ class TestOrganizeFiles:
 
         config = SorterConfig(input_path=input_dir)
         files = [input_dir / "photo.jpg"]
-        result = organize_files(files, config)
+        organize_files(files, config)
 
         assert (input_dir / "2024-03-15").is_dir()
 
